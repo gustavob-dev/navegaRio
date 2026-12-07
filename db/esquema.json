@@ -1,0 +1,55 @@
+{
+  "banco": "navegario",
+  "colecoes": [
+    { "nome": "usuarios" },
+    { "nome": "embarcacoes" },
+    { "nome": "viagens" },
+    {
+      "nome": "posicoes",
+      "opcoes": {
+        "timeseries": { "timeField": "ts", "metaField": "viagemId", "granularity": "seconds" },
+        "expireAfterSeconds": 7776000
+      }
+    },
+    { "nome": "alertas" }
+  ],
+  "indices": [
+    {
+      "id": "I1", "colecao": "viagens", "chave": { "_id": 1 }, "automatico": true,
+      "finalidade": "Leitura e atualização da viagem pela chave primária (Q1, Q2, Q3)"
+    },
+    {
+      "id": "I2", "colecao": "viagens", "chave": { "status": 1, "ultimaPosicao.ts": -1 },
+      "opcoes": { "name": "I2_status_ultimoSinal" },
+      "finalidade": "Viagens em trânsito ordenadas pelo sinal mais recente (Q2, variante do mapa)"
+    },
+    {
+      "id": "I3", "colecao": "posicoes", "chave": { "viagemId": 1, "ts": 1 }, "automatico": true,
+      "finalidade": "Filtro por viagem e intervalo de tempo (Q5); criado pela coleção time-series (MongoDB >= 6.3)"
+    },
+    {
+      "id": "I4", "colecao": "alertas", "chave": { "localizacao": "2dsphere" },
+      "opcoes": { "name": "I4_alertas_geo" },
+      "finalidade": "Busca por raio com $near, ordenada por distância (Q3)"
+    },
+    {
+      "id": "I5", "colecao": "alertas", "chave": { "expiraEm": 1 },
+      "opcoes": { "name": "I5_alertas_ttl", "expireAfterSeconds": 0 },
+      "finalidade": "TTL: remove o alerta no instante gravado em expiraEm (RN01)"
+    },
+    {
+      "id": "I6", "colecao": "alertas", "chave": { "_id": 1 }, "automatico": true,
+      "finalidade": "Confirmação e remoção atômicas pelo identificador (Q4)"
+    },
+    {
+      "id": "I7", "colecao": "usuarios", "chave": { "email": 1 },
+      "opcoes": { "name": "I7_email", "unique": true },
+      "finalidade": "Login e unicidade do cadastro"
+    },
+    {
+      "id": "I8", "colecao": "embarcacoes", "chave": { "inscricao": 1 },
+      "opcoes": { "name": "I8_inscricao", "unique": true },
+      "finalidade": "Impede embarcação duplicada (inscrição na Capitania)"
+    }
+  ]
+}
