@@ -11,7 +11,7 @@
     "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
     "db:esquema": "node scripts/aplicar-esquema.js",
     "verificar:rnf": "node scripts/verificar-rnf.js",
-    "dev": "node --watch --env-file=../backend/.env src/server.js"
+    "dev": "node --watch --env-file=.env src/server.js"
   },
   "dependencies": {
     "cors": "^2.8.6",
