@@ -7,6 +7,9 @@ import { criarAutenticacao } from './compartilhado/autenticacao.js';
 import { tratarErros } from './compartilhado/erros.js';
 import { criarRotasAlertas } from './modulos/alertas/alertas.rotas.js';
 import { criarRotasIngestao } from './modulos/ingestao/ingestao.rotas.js';
+import { rotasViagens } from './modulos/viagens/viagens.rotas.js';
+import { rotasCadastro } from './modulos/cadastro/cadastro.rotas.js';
+import { exigirPerfil } from './compartilhado/autorizacao.js';
 
 async function iniciar() {
   const db = await conectar();
@@ -29,8 +32,10 @@ async function iniciar() {
   app.use('/api', criarRotasIngestao({ db, autenticar }));
   app.use('/api', criarRotasAlertas({ db, autenticar }));
 
+  app.use('/api/viagens', rotasViagens);
+  app.use('/api/admin', autenticar, exigirPerfil('administrador'), rotasCadastro);
   app.use(tratarErros);
-  
+
   const servidor = app.listen(config.port);
   await once(servidor, 'listening');
   console.log(`NavegaRio em http://localhost:${config.port}/api/health`);
