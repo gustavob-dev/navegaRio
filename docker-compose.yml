@@ -1,0 +1,78 @@
+# NavegaRio — ambiente local (Doc. 3.2.3).
+# J1: replica set MongoDB 7 com 1 primário + 2 secundários, iniciado automaticamente.
+# Os serviços da API e da aplicação web entram neste mesmo arquivo (tarefas G1/E1).
+#
+#   docker compose up -d            # sobe o replica set e cria coleções e índices
+#   docker compose logs mongo-init  # saída do rs.initiate() e da criação do esquema
+#
+# Cada nó usa uma porta própria (27017, 27018, 27019) para que o mesmo endereço funcione
+# dentro da rede do Compose e na máquina host (ver docs/julio-nucleo-de-dados.md).
+
+x-mongo: &mongo
+  image: mongo:7.0
+  restart: unless-stopped
+  networks: [navegario]
+
+services:
+  mongo1:
+    <<: *mongo
+    hostname: mongo1
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27017"]
+    ports: ["27017:27017"]
+    volumes: ["mongo1-data:/data/db", "./db:/scripts:ro"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--port", "27017", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mongo2:
+    <<: *mongo
+    hostname: mongo2
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27018"]
+    ports: ["27018:27018"]
+    volumes: ["mongo2-data:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--port", "27018", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  mongo3:
+    <<: *mongo
+    hostname: mongo3
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--port", "27019"]
+    ports: ["27019:27019"]
+    volumes: ["mongo3-data:/data/db"]
+    healthcheck:
+      test: ["CMD", "mongosh", "--port", "27019", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  # Roda uma vez: rs.initiate() (J1), coleções (J2) e índices (J3). Idempotente.
+  mongo-init:
+    image: mongo:7.0
+    restart: "no"
+    networks: [navegario]
+    depends_on:
+      mongo1: { condition: service_healthy }
+      mongo2: { condition: service_healthy }
+      mongo3: { condition: service_healthy }
+    volumes: ["./db:/scripts:ro"]
+    entrypoint:
+      - bash
+      - -c
+      - |
+        set -e
+        mongosh --host mongo1 --port 27017 --quiet --file /scripts/mongo/01-iniciar-replica-set.js
+        mongosh "mongodb://mongo1:27017,mongo2:27018,mongo3:27019/?replicaSet=rs0" --quiet --file /scripts/mongo/02-criar-esquema.js
+        mongosh "mongodb://mongo1:27017,mongo2:27018,mongo3:27019/?replicaSet=rs0" --quiet --file /scripts/mongo/03-verificar-ambiente.js
+
+networks:
+  navegario:
+
+volumes:
+  mongo1-data:
+  mongo2-data:
+  mongo3-data:
