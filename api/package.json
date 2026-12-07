@@ -10,10 +10,13 @@
   "scripts": {
     "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
     "db:esquema": "node scripts/aplicar-esquema.js",
-    "verificar:rnf": "node scripts/verificar-rnf.js"
+    "verificar:rnf": "node scripts/verificar-rnf.js",
+    "dev": "node --watch --env-file=../backend/.env src/server.js"
   },
   "dependencies": {
+    "cors": "^2.8.6",
     "express": "^5.3.0",
+    "jsonwebtoken": "^9.0.3",
     "mongodb": "^7.10.0"
   },
   "config": {
