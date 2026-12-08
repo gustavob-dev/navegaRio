@@ -1,0 +1,94 @@
+@baseUrl = http://localhost:3000
+@tokenAdmin = COLOQUE_AQUI_O_TOKEN_ADMIN
+@tokenPassageiro = COLOQUE_AQUI_O_TOKEN_PASSAGEIRO
+@tokenSimulador = COLOQUE_AQUI_O_TOKEN_SIMULADOR
+@viagemId = COLOQUE_AQUI_O_ID_DA_VIAGEM
+@embarcacaoId = COLOQUE_AQUI_O_ID_DA_EMBARCACAO
+@alertaId = COLOQUE_AQUI_O_ID_DO_ALERTA
+
+### Healthcheck
+GET {{baseUrl}}/api/health
+
+### A2 — Admin: listar e criar embarcação
+GET {{baseUrl}}/api/admin/embarcacoes
+Authorization: Bearer {{tokenAdmin}}
+
+###
+POST {{baseUrl}}/api/admin/embarcacoes
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "nome": "F/B Ajuricaba",
+  "inscricao": "991-00012-9",
+  "capacidadePassageiros": 180,
+  "ativo": true
+}
+
+### A2 — Admin: listar e criar viagem
+GET {{baseUrl}}/api/admin/viagens
+Authorization: Bearer {{tokenAdmin}}
+
+###
+POST {{baseUrl}}/api/admin/viagens
+Authorization: Bearer {{tokenAdmin}}
+Content-Type: application/json
+
+{
+  "embarcacaoId": "{{embarcacaoId}}",
+  "origem": "Manaus",
+  "destino": "Parintins",
+  "status": "em_transito"
+}
+
+### G3 — Embarque de passageiro / simulador (gera token vinculado à viagem)
+POST {{baseUrl}}/api/embarque
+Content-Type: application/json
+
+{
+  "email": "passageiro@navegario.local",
+  "senha": "senha-de-teste",
+  "viagemId": "{{viagemId}}"
+}
+
+### A3 / Q1 — Ingestão de posição GPS (coords: [lon, lat], ts)
+POST {{baseUrl}}/api/posicoes
+Authorization: Bearer {{tokenSimulador}}
+Content-Type: application/json
+
+{
+  "coords": [-60.0217, -3.119],
+  "ts": "2026-12-08T15:00:00.000Z"
+}
+
+### G4 / Q2 — Viagens em trânsito (mapa) e detalhe + previsão (ETA)
+GET {{baseUrl}}/api/viagens?status=em_transito
+
+###
+GET {{baseUrl}}/api/viagens/{{viagemId}}
+
+### G5 / Q5 — Trajeto recente da viagem
+GET {{baseUrl}}/api/viagens/{{viagemId}}/trajeto
+
+### Q3 — Alertas próximos no raio
+GET {{baseUrl}}/api/viagens/{{viagemId}}/alertas?raio=5
+
+### Q4a — Reportar alerta de perigo
+POST {{baseUrl}}/api/alertas
+Authorization: Bearer {{tokenPassageiro}}
+Content-Type: application/json
+
+{
+  "viagemId": "{{viagemId}}",
+  "tipo": "banco_de_areia",
+  "descricao": "Banco de areia próximo à margem",
+  "coords": [-59.5, -2.9]
+}
+
+### Q4b — Confirmar alerta existente
+POST {{baseUrl}}/api/alertas/{{alertaId}}/confirmacoes
+Authorization: Bearer {{tokenPassageiro}}
+
+### Q4c — Remover alerta (administrador)
+DELETE {{baseUrl}}/api/alertas/{{alertaId}}
+Authorization: Bearer {{tokenAdmin}}
