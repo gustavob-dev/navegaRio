@@ -1,72 +1,120 @@
-import { formatarHorarioISO, paraCoordsLeaflet } from '../utils/navegacao';
+import {
+  LIMITE_SEM_SINAL_MIN,
+  estadoSinal,
+  formatarDataHora,
+  formatarDuracao,
+  formatarHora,
+  formatarPercurso,
+  minutosDesde,
+  nomeEmbarcacao,
+  paraCoordsLeaflet,
+  rotuloStatus,
+} from '../utils/navegacao';
 
-export default function PainelViagem({ viagem, raioMetros, raioAplicadoM, onChangeRaio, onSair }) {
-  if (!viagem) {
-    return <div style={estilos.card}>Carregando dados da viagem...</div>;
-  }
-
-  const coords = paraCoordsLeaflet(viagem.ultimaPosicao);
-  const previsao = viagem.previsao;
+export default function PainelViagem({ viagem, carregando, erro, embarcado, onVoltar, onEmbarcar, onCentralizar, podeCentralizar }) {
+  const sinal = estadoSinal(viagem);
+  const previsao = viagem?.previsao;
+  const ts = viagem?.ultimaPosicao?.ts;
+  const coords = paraCoordsLeaflet(viagem?.ultimaPosicao);
+  const velocidade = viagem?.ultimaPosicao?.velocidadeKmh ?? previsao?.velocidadeMediaKmh;
+  const percurso = formatarPercurso(viagem);
 
   return (
-    <div style={estilos.card}>
-      <div style={estilos.topo}>
-        <h3 style={{ margin: 0 }}>{viagem.embarcacao?.nome || 'Embarcação'}</h3>
-        <button onClick={onSair} style={estilos.btnSair}>Trocar viagem</button>
-      </div>
+    <section className="secao viagem" aria-labelledby="titulo-viagem">
+      <button type="button" className="botao-link" onClick={onVoltar}>
+        <span aria-hidden="true">←</span> Voltar para todas as viagens
+      </button>
 
-      <p style={estilos.item}>
-        <strong>Viagem:</strong> {viagem.codigo || viagem._id} ({viagem.status})
+      <h2 id="titulo-viagem" className="viagem__titulo">
+        {nomeEmbarcacao(viagem)}
+        {percurso && <span className="viagem__percurso"> · {percurso}</span>}
+      </h2>
+      <p className="texto-suave">
+        {rotuloStatus(viagem?.status)}
+        {viagem?.demonstracao && ' · Viagem ilustrativa para demonstração'}
       </p>
 
-      <p style={estilos.item}>
-        <strong>Última posição:</strong>{' '}
-        {coords ? `${coords[0].toFixed(5)}, ${coords[1].toFixed(5)}` : 'Sem posição registrada'}
-      </p>
+      {erro && <p className="aviso aviso--erro" role="alert">Não foi possível atualizar esta viagem. {erro}</p>}
 
-      <p style={estilos.item}>
-        <strong>Previsão de chegada (ETA):</strong>{' '}
-        {previsao
-          ? `${formatarHorarioISO(previsao.previsaoChegada)} (${previsao.minutosRestantes} min · ${previsao.distanciaRestanteKm.toFixed(1)} km)`
-          : 'Aguardando dados de rota/velocidade'}
-      </p>
-
-      {viagem.semSinal && (
-        <div style={estilos.alertaSinal}>
-          ⚠️ Embarcação sem sinal recente (mais de 15 min ou sem registro GPS)
+      <dl className="destaques">
+        <div className="destaques__item">
+          <dt>Chegada prevista</dt>
+          <dd>
+            {previsao?.previsaoChegada
+              ? formatarDataHora(previsao.previsaoChegada)
+              : carregando
+                ? 'Calculando…'
+                : sinal === 'sem_posicao'
+                  ? 'Depois da primeira posição'
+                  : 'Indisponível'}
+          </dd>
         </div>
+        <div className="destaques__item">
+          <dt>Última atualização</dt>
+          <dd>{ts ? `Último sinal às ${formatarHora(ts)}` : 'Sem posição ainda'}</dd>
+        </div>
+      </dl>
+
+      {sinal === 'antigo' && (
+        <p className="aviso aviso--atencao" role="status">
+          Sem atualização há {minutosDesde(ts)} min (mais de {LIMITE_SEM_SINAL_MIN} min). O mapa mostra a posição do
+          último sinal, às {formatarHora(ts)}, e a chegada é estimada a partir dela.
+        </p>
+      )}
+      {sinal === 'sem_posicao' && (
+        <p className="aviso aviso--info" role="status">
+          Esta viagem ainda não recebeu a primeira posição. O barco aparece no mapa quando ela chegar.
+        </p>
       )}
 
-      <label style={estilos.raioBox}>
-        <span>Raio de busca de alertas (aplicado: {(raioAplicadoM ?? raioMetros) / 1000} km):</span>
-        <select
-          value={raioMetros}
-          onChange={(e) => onChangeRaio(Number(e.target.value))}
-          style={{ padding: 6 }}
-        >
-          <option value={5000}>5 km (padrão)</option>
-          <option value={10000}>10 km (teto máximo)</option>
-          <option value={20000}>20 km (testar corte RN03 → 10 km)</option>
-        </select>
-      </label>
-    </div>
+      {(previsao || coords) && (
+        <details className="detalhes">
+          <summary>Mais detalhes</summary>
+          <dl className="detalhes__lista">
+            {previsao && (
+              <>
+                <dt>Distância restante</dt>
+                <dd>{previsao.distanciaRestanteKm.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km</dd>
+                <dt>Duração estimada</dt>
+                <dd>{formatarDuracao(previsao.minutosRestantes)}</dd>
+              </>
+            )}
+            {Number.isFinite(velocidade) && (
+              <>
+                <dt>Velocidade</dt>
+                <dd>{velocidade.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} km/h</dd>
+              </>
+            )}
+            {coords && (
+              <>
+                <dt>Coordenadas</dt>
+                <dd>{coords[0].toFixed(4)}, {coords[1].toFixed(4)}</dd>
+              </>
+            )}
+            {viagem?.codigo && (
+              <>
+                <dt>Código</dt>
+                <dd>{viagem.codigo}</dd>
+              </>
+            )}
+          </dl>
+        </details>
+      )}
+
+      <div className="acoes">
+        {embarcado ? (
+          <p className="etiqueta etiqueta--forte">Você está embarcado nesta viagem</p>
+        ) : (
+          <button type="button" className="botao botao--primario" onClick={onEmbarcar}>
+            Embarcar nesta viagem
+          </button>
+        )}
+        {podeCentralizar && (
+          <button type="button" className="botao botao--secundario" onClick={onCentralizar}>
+            Centralizar no barco
+          </button>
+        )}
+      </div>
+    </section>
   );
 }
-
-const estilos = {
-  card: { padding: 14, borderBottom: '1px solid #ddd', background: '#f8fafc' },
-  topo: { display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 },
-  btnSair: { fontSize: 12, padding: '4px 8px', cursor: 'pointer' },
-  item: { margin: '4px 0', fontSize: 13 },
-  alertaSinal: {
-    marginTop: 10,
-    padding: '8px 10px',
-    background: '#fee2e2',
-    color: '#991b1b',
-    border: '1px solid #f87171',
-    borderRadius: 6,
-    fontWeight: 700,
-    fontSize: 13,
-  },
-  raioBox: { display: 'flex', flexDirection: 'column', gap: 4, marginTop: 10, fontSize: 13, fontWeight: 600 },
-};

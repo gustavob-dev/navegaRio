@@ -1,28 +1,35 @@
 import { useState } from 'react';
 import { api } from '../services/api';
-import { paraCoordsBackend } from '../utils/navegacao';
+import { TIPOS_PERIGO, paraCoordsBackend } from '../utils/navegacao';
 
-export default function FormularioAlerta({ pontoSelecionado, onAlertaCriado }) {
-  const [tipo, setTipo] = useState('banco_de_areia');
+const MENSAGENS = {
+  NAO_AUTENTICADO: 'Sua sessão expirou. Faça o embarque novamente.',
+  SEM_EMBARQUE: 'Faça o embarque nesta viagem antes de reportar perigos.',
+  PERFIL_SEM_PERMISSAO: 'Só passageiros podem reportar perigos.',
+  SEM_CONEXAO: 'Sem conexão com o servidor. Tente enviar de novo.',
+};
+
+/** Relato de perigo em três passos: ponto no mapa → tipo e descrição → enviar. */
+export default function FormularioAlerta({ ponto, onReposicionar, onCancelar, onEnviado }) {
+  const [tipo, setTipo] = useState(TIPOS_PERIGO[0].valor);
   const [descricao, setDescricao] = useState('');
   const [profundidade, setProfundidade] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
-  const [sucesso, setSucesso] = useState('');
 
-  async function handleSubmit(e) {
+  const passo = !ponto ? 1 : descricao.trim().length < 3 ? 2 : 3;
+
+  async function enviar(e) {
     e.preventDefault();
+    if (enviando) return;
     setErro('');
-    setSucesso('');
-
-    const coords = paraCoordsBackend(pontoSelecionado);
+    const coords = paraCoordsBackend(ponto);
     if (!coords) {
-      setErro('Clique no mapa para marcar a posição do perigo antes de enviar.');
+      setErro('Marque no mapa o local do perigo.');
       return;
     }
-
     if (descricao.trim().length < 3) {
-      setErro('A descrição deve ter pelo menos 3 caracteres.');
+      setErro('Descreva o perigo com pelo menos 3 caracteres.');
       return;
     }
 
@@ -33,83 +40,89 @@ export default function FormularioAlerta({ pontoSelecionado, onAlertaCriado }) {
 
     setEnviando(true);
     try {
-      await api.reportarAlerta({
-        tipo,
-        descricao: descricao.trim(),
-        coords,
-        atributos,
-      });
-
-      setDescricao('');
-      setProfundidade('');
-      setSucesso('Alerta reportado com sucesso!');
-      onAlertaCriado?.();
+      const alerta = await api.reportarAlerta({ tipo, descricao: descricao.trim(), coords, atributos });
+      onEnviado(alerta);
     } catch (err) {
-      setErro(err.message || 'Erro ao reportar alerta.');
-    } finally {
+      setErro(MENSAGENS[err.codigo] || err.message || 'Não foi possível enviar o relato.');
       setEnviando(false);
     }
   }
 
+  const etapas = ['Marque o ponto no mapa', 'Informe tipo e descrição', 'Envie o relato'];
+
   return (
-    <form onSubmit={handleSubmit} style={estilos.form}>
-      <h4 style={{ margin: '0 0 6px 0' }}>Reportar Perigo no Rio</h4>
+    <form className="secao relato" onSubmit={enviar} aria-labelledby="titulo-relato">
+      <h3 id="titulo-relato" className="secao__titulo">Reportar perigo</h3>
+      <ol className="passos">
+        {etapas.map((rotulo, i) => (
+          <li
+            key={rotulo}
+            className={`passos__item${passo === i + 1 ? ' passos__item--atual' : ''}${passo > i + 1 ? ' passos__item--feito' : ''}`}
+            aria-current={passo === i + 1 ? 'step' : undefined}
+          >
+            <span className="passos__numero" aria-hidden="true">{passo > i + 1 ? '✓' : i + 1}</span>
+            {rotulo}
+          </li>
+        ))}
+      </ol>
 
-      <p style={estilos.dica}>
-        {pontoSelecionado
-          ? `Ponto marcado: ${pontoSelecionado[0].toFixed(5)}, ${pontoSelecionado[1].toFixed(5)}`
-          : 'Clique em qualquer ponto do mapa para selecionar o local do alerta.'}
-      </p>
+      {!ponto ? (
+        <p className="aviso aviso--info" role="status">Toque ou clique no mapa, no local do perigo.</p>
+      ) : (
+        <p className="texto-suave">
+          Ponto marcado ({ponto[0].toFixed(4)}, {ponto[1].toFixed(4)}).{' '}
+          <button type="button" className="botao-link" onClick={onReposicionar}>
+            Reposicionar
+          </button>
+        </p>
+      )}
 
-      <label style={estilos.label}>
-        Tipo de perigo:
-        <select value={tipo} onChange={(e) => setTipo(e.target.value)} style={estilos.input}>
-          <option value="banco_de_areia">Banco de areia</option>
-          <option value="tronco">Tronco / galhada</option>
-          <option value="area_rasa">Área rasa</option>
-        </select>
-      </label>
+      <fieldset className="relato__campos" disabled={!ponto || enviando}>
+        <div className="campo">
+          <label htmlFor="tipo-perigo">Tipo de perigo</label>
+          <select id="tipo-perigo" value={tipo} onChange={(e) => setTipo(e.target.value)}>
+            {TIPOS_PERIGO.map((t) => (
+              <option key={t.valor} value={t.valor}>{t.rotulo}</option>
+            ))}
+          </select>
+        </div>
+        <div className="campo">
+          <label htmlFor="descricao-perigo">Descrição</label>
+          <input
+            id="descricao-perigo"
+            type="text"
+            value={descricao}
+            onChange={(e) => setDescricao(e.target.value)}
+            placeholder="Ex.: banco de areia perto da margem direita"
+            maxLength={500}
+            required
+            minLength={3}
+          />
+        </div>
+        <div className="campo">
+          <label htmlFor="profundidade-perigo">Profundidade estimada em metros (opcional)</label>
+          <input
+            id="profundidade-perigo"
+            type="number"
+            inputMode="decimal"
+            step="0.1"
+            min="0"
+            value={profundidade}
+            onChange={(e) => setProfundidade(e.target.value)}
+          />
+        </div>
+      </fieldset>
 
-      <label style={estilos.label}>
-        Descrição (mín. 3 caracteres):
-        <input
-          type="text"
-          placeholder="Ex.: Banco de areia próximo à margem direita"
-          value={descricao}
-          onChange={(e) => setDescricao(e.target.value)}
-          style={estilos.input}
-        />
-      </label>
+      {erro && <p className="aviso aviso--erro" role="alert">{erro}</p>}
 
-      <label style={estilos.label}>
-        Profundidade estimada em metros (opcional):
-        <input
-          type="number"
-          step="0.1"
-          min="0"
-          placeholder="Ex.: 1.2"
-          value={profundidade}
-          onChange={(e) => setProfundidade(e.target.value)}
-          style={estilos.input}
-        />
-      </label>
-
-      {erro && <p style={estilos.erro}>{erro}</p>}
-      {sucesso && <p style={estilos.sucesso}>{sucesso}</p>}
-
-      <button type="submit" disabled={enviando} style={estilos.botao}>
-        {enviando ? 'Enviando...' : 'Enviar Alerta'}
-      </button>
+      <div className="acoes">
+        <button type="submit" className="botao botao--alerta" disabled={passo < 3 || enviando}>
+          {enviando ? 'Enviando…' : 'Enviar relato'}
+        </button>
+        <button type="button" className="botao botao--secundario" onClick={onCancelar} disabled={enviando}>
+          Cancelar
+        </button>
+      </div>
     </form>
   );
 }
-
-const estilos = {
-  form: { padding: 14, borderBottom: '1px solid #ddd', display: 'flex', flexDirection: 'column', gap: 10 },
-  dica: { margin: 0, fontSize: 12, color: '#475569' },
-  label: { display: 'flex', flexDirection: 'column', gap: 4, fontSize: 13, fontWeight: 600 },
-  input: { padding: 7, fontSize: 13, borderRadius: 4, border: '1px solid #cbd5e1' },
-  erro: { margin: 0, fontSize: 12, color: '#b91c1c' },
-  sucesso: { margin: 0, fontSize: 12, color: '#15803d' },
-  botao: { padding: '9px 12px', background: '#b45309', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer', fontWeight: 600 },
-};

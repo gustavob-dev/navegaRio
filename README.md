@@ -51,7 +51,10 @@ npm install
 npm run dev
 ```
 
-Abra <http://localhost:5173>, entre com uma conta do seed ou clique em **Ver mapa como visitante**.
+Abra <http://localhost:5173>. O mapa é a tela inicial e funciona sem login: a lista ao lado (no celular,
+o painel de baixo) mostra as embarcações em trânsito. Clique em uma delas, no mapa ou na lista, para ver
+trajeto, destino, chegada prevista e perigos próximos. Para reportar ou confirmar perigos, use
+**Embarcar nesta viagem** com uma conta do seed.
 
 ### Contas criadas pelo seed
 
@@ -64,6 +67,26 @@ Abra <http://localhost:5173>, entre com uma conta do seed ou clique em **Ver map
 
 O seed também cria a viagem `MAO-PIN` (Manaus → Parintins, em trânsito) e um alerta de banco de areia,
 reportado pelo primeiro passageiro.
+
+### Viagens ilustrativas
+
+Para o mapa não ficar com um barco só, o seed cria três viagens **fictícias**, marcadas com
+`demonstracao: true` no banco e com o aviso "Viagem ilustrativa" na interface:
+
+| Código | Embarcação | Percurso | Situação |
+|---|---|---|---|
+| `DEMO-MAO-ITA` | Expresso Encontro das Águas | Manaus → Itacoatiara | Em trânsito, sinal recente (1 min) |
+| `DEMO-PIN-BRR` | Recreio Médio Amazonas | Parintins → Barreirinha | Em trânsito, sem sinal há ~40 min |
+| `DEMO-MPU-ANA` | Barco Regional Solimões | Manacapuru → Anamã | Programada, sem nenhuma posição |
+
+- Os percursos seguem a linha central dos rios no OpenStreetMap, em `[longitude, latitude]`.
+- Os horários são relativos ao momento em que o seed roda, dentro da janela de 6 horas do trajeto.
+  Rodar `npm run db:seed` de novo renova as posições sem duplicar nada: usuários, alertas e outras
+  viagens são preservados.
+- **Limitação:** a lista do mapa usa `GET /api/viagens?status=em_transito`, então a viagem programada
+  (`DEMO-MPU-ANA`) não aparece na interface, e não dá para escolhê-la no embarque pela tela. Ela existe
+  para testar a API (detalhe com `ultimaPosicao: null` e `previsao: null`).
+- O simulador continua usando a `MAO-PIN`. As viagens ilustrativas ficam paradas até o próximo seed.
 
 ### Como gerar um token
 
@@ -115,13 +138,16 @@ Exemplo: `npm run simulador -- --passos=60 --intervalo=1000 --invalido`.
 
 ### Roteiro de teste da demo
 
-1. Rode `npm run simulador` e acompanhe o mapa logado como passageiro. O barco anda, o mapa o acompanha e
-   a linha azul do trajeto (últimas 6 horas) cresce.
-2. Se o painel mostrava "Embarcação sem sinal recente", o aviso some durante o simulador.
-3. Como `passageiro@...`, clique no mapa perto do barco e envie um alerta. Tentar confirmar o próprio
-   alerta mostra "o autor não pode confirmar o próprio alerta".
-4. Clique em **Trocar viagem**, entre como `passageiro2@...` e clique em **Confirmar**. O contador de
-   confirmações sobe e a validade do alerta é renovada por mais 48 horas.
+1. Sem login, confira que o mapa mostra três embarcações. Clique em **Expresso Encontro das Águas**
+   (sinal recente) e depois em **Recreio Médio Amazonas** (aviso de sinal antigo, marcador tracejado).
+2. Volte com **Todas as viagens**, escolha **N/M Rio Sereno** e clique em **Embarcar nesta viagem**.
+   Entre como `passageiro@...`. O painel passa a mostrar "Você está embarcado nesta viagem".
+3. Rode `npm run simulador`. O barco anda, o trajeto cresce e o aviso de sinal antigo some. Se você
+   arrastar o mapa, ele para de seguir o barco; use **Centralizar no barco** para voltar.
+4. Clique em **Reportar perigo**, marque o ponto no mapa, escolha o tipo, descreva e envie. Tentar
+   confirmar o próprio perigo mostra "Você reportou este perigo".
+5. Clique em **Sair**, embarque de novo como `passageiro2@...` e clique em **Confirmar perigo**. O
+   contador sobe e a validade é renovada por mais 48 horas. Uma segunda confirmação é recusada.
 
 ## Contrato da API
 
@@ -156,6 +182,9 @@ A API do NavegaRio roda localmente em `http://localhost:3000`. Os endpoints usam
 - **IDs:** nos caminhos com `:id`, envie o identificador MongoDB como texto hexadecimal de 24 caracteres.
 - **Coordenadas:** envie longitude primeiro e latitude depois. Exemplo de corpo para `POST /api/posicoes`: `{"coords":[-59.3420,-3.2050]}`. O campo `ts` é opcional. Quando omitido, a API usa o horário atual.
 - **Raio dos alertas:** o parâmetro `raio` é expresso em metros. O padrão é `5000` e o máximo aplicado é `10000`.
+- **Lista do mapa:** cada item de `GET /api/viagens?status=em_transito` traz também `percurso`
+  (`{"origem":"Manaus","destino":"Parintins"}`) e `demonstracao` (`true` nas viagens ilustrativas), para a
+  lista mostrar origem → destino sem buscar o detalhe de cada barco.
 - **Token:** a ingestão obtém a viagem pelo token do embarque. O cliente envia as coordenadas no corpo e o token no cabeçalho.
 - **Erros:** o frontend pode usar `erro.codigo` para decidir o comportamento e `erro.mensagem` para exibir a explicação. Por exemplo, uma chamada protegida sem token retorna HTTP `401` com `{"erro":{"codigo":"NAO_AUTENTICADO","mensagem":"token ausente ou inválido"}}`.
 
