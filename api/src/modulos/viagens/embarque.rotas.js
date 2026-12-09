@@ -1,8 +1,29 @@
 import { Router } from 'express';
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
+import { scrypt, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
 
 import { ErroHttp, lerObjectId } from '../../compartilhado/erros.js';
+
+const derivarChave = promisify(scrypt);
+const formatoSeed = /^scrypt\$([0-9a-f]{32})\$([0-9a-f]{128})$/;
+
+async function verificarSenha(senha, senhaHash) {
+  if (typeof senhaHash !== 'string') return false;
+
+  if (senhaHash.startsWith('scrypt$')) {
+    const partes = formatoSeed.exec(senhaHash);
+    if (!partes) return false;
+
+    const [, salt, hashHex] = partes;
+    const esperado = Buffer.from(hashHex, 'hex');
+    const calculado = await derivarChave(senha, salt, 64);
+    return timingSafeEqual(calculado, esperado);
+  }
+
+  return bcrypt.compare(senha, senhaHash);
+}
 
 export function criarRotasEmbarque({ db, config }) {
   const rotas = Router();
@@ -24,7 +45,7 @@ export function criarRotasEmbarque({ db, config }) {
       { projection: { perfil: 1, senhaHash: 1 } }
     );
 
-    if (!usuario || !(await bcrypt.compare(senha, usuario.senhaHash))) {
+    if (!usuario || !(await verificarSenha(senha, usuario.senhaHash))) {
       throw new ErroHttp(401, 'CREDENCIAIS_INVALIDAS', 'email ou senha inválidos');
     }
 
