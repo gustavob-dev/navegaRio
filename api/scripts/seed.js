@@ -3,12 +3,14 @@
 //   - Embarcação N/M Rio Sereno (índice único: inscricao)
 //   - Viagem MAO-PIN (Manaus -> Parintins, em_transito)
 //   - Alerta inicial de banco de areia na rota (expiraEm +48 h)
+//   - Viagens ILUSTRATIVAS (DEMO-*) para a demonstração do mapa: ver seed-demonstracao.js
 
 import { scryptSync, randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { MongoClient, ObjectId } from "mongodb";
 import { config } from "../src/config.js";
 import { aplicarEsquema } from "../src/banco/esquema.js";
+import { semearViagensDemonstracao } from "./seed-demonstracao.js";
 
 function gerarSenhaHash(senhaPlana) {
   const salt = randomBytes(16).toString("hex");
@@ -168,12 +170,15 @@ export async function executarSeed(db) {
     { upsert: true, returnDocument: "after", writeConcern: { w: "majority" } },
   );
 
+  const demonstracao = await semearViagensDemonstracao(db, agora);
+
   return {
     banco: db.databaseName,
     usuarios: usuariosIds,
     embarcacaoId: embarcacaoDoc._id,
     viagemId: viagemDoc._id,
     alertaId: alertaDoc._id,
+    demonstracao,
   };
 }
 

@@ -1,132 +1,133 @@
-import { useEffect, useState } from 'react';
-import { api, salvarSessao } from '../services/api';
+import { useState } from 'react';
+import { api, perfilDoToken, salvarSessao } from '../services/api';
+import { descreverSinal, formatarPercurso, nomeEmbarcacao } from '../utils/navegacao';
 
-export default function TelaEmbarque({ onEmbarcado, onVisitar }) {
-  const [viagens, setViagens] = useState([]);
-  const [viagemId, setViagemId] = useState('');
+const MENSAGENS = {
+  CREDENCIAIS_INVALIDAS: 'E-mail ou senha incorretos.',
+  VIAGEM_INDISPONIVEL: 'Esta viagem não está mais disponível para embarque. Escolha outra.',
+  PERFIL_SEM_PERMISSAO: 'Esta conta não pode embarcar em viagens.',
+  SEM_CONEXAO: 'Não foi possível conectar ao servidor. Verifique a conexão e tente novamente.',
+  CAMPOS_OBRIGATORIOS: 'Informe e-mail e senha.',
+};
+
+/** Embarque digital (POST /api/embarque) a partir da viagem escolhida no mapa. */
+export default function TelaEmbarque({ viagens, viagemId, onTrocarViagem, onVoltar, onEmbarcado }) {
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
-  const [carregando, setCarregando] = useState(false);
+  const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
+  const [trocando, setTrocando] = useState(false);
 
-  useEffect(() => {
-    api.listarViagensEmTransito()
-      .then((lista) => {
-        if (Array.isArray(lista) && lista.length > 0) {
-          setViagens(lista);
-          setViagemId(lista[0]._id || '');
-        }
-      })
-      .catch(() => {
-        // Se o banco estiver vazio ou offline, mantém o campo de texto livre para viagemId
-      });
-  }, []);
+  const viagem = viagens.find((v) => v._id === viagemId) ?? null;
 
-  async function handleSubmit(e) {
+  async function enviar(e) {
     e.preventDefault();
+    if (enviando) return;
     setErro('');
-
-    if (!viagemId.trim() || !email.trim() || !senha) {
-      setErro('Preencha viagem, e-mail e senha para embarcar.');
+    if (!viagem) {
+      setErro('Escolha uma viagem para embarcar.');
+      return;
+    }
+    if (!email.trim() || !senha) {
+      setErro(MENSAGENS.CAMPOS_OBRIGATORIOS);
       return;
     }
 
-    setCarregando(true);
+    setEnviando(true);
     try {
-      const resposta = await api.embarcar({
-        email: email.trim(),
-        senha,
-        viagemId: viagemId.trim(),
-      });
-
-      const sessao = {
-        viagemId: resposta.viagemId,
-        email: email.trim(),
-      };
-
+      const resposta = await api.embarcar({ email: email.trim(), senha, viagemId: viagem._id });
+      const sessao = { viagemId: resposta.viagemId, email: email.trim(), perfil: perfilDoToken(resposta.token) };
       salvarSessao(resposta.token, sessao);
-      onEmbarcado(sessao);
+      onEmbarcado({ token: resposta.token, ...sessao });
     } catch (err) {
-      setErro(err.message || 'Falha ao realizar embarque.');
-    } finally {
-      setCarregando(false);
+      setErro(MENSAGENS[err.codigo] || err.message || 'Não foi possível concluir o embarque.');
+      setEnviando(false);
     }
   }
 
   return (
-    <div style={estilos.container}>
-      <h2>NavegaRio — Embarque Digital</h2>
-      <p>Informe suas credenciais de passageiro e a viagem (Manaus ↔ Parintins).</p>
+    <section className="secao embarque" aria-labelledby="titulo-embarque">
+      <button type="button" className="botao-link" onClick={onVoltar}>
+        <span aria-hidden="true">←</span> Voltar ao mapa
+      </button>
+      <h2 id="titulo-embarque" className="secao__titulo">Embarque digital</h2>
 
-      <form onSubmit={handleSubmit} style={estilos.form}>
-        {viagens.length > 0 ? (
-          <label style={estilos.label}>
-            Viagem em trânsito:
-            <select
-              value={viagemId}
-              onChange={(e) => setViagemId(e.target.value)}
-              style={estilos.input}
-            >
-              {viagens.map((v) => (
-                <option key={v._id} value={v._id}>
-                  {v.codigo || v._id} — {v.embarcacao?.nome || 'Embarcação'} ({v.status})
-                </option>
-              ))}
-            </select>
-          </label>
-        ) : (
-          <label style={estilos.label}>
-            ID da Viagem (ObjectId de 24 caracteres):
-            <input
-              type="text"
-              placeholder="Ex.: 6754a1b2c3d4e5f678901234"
-              value={viagemId}
-              onChange={(e) => setViagemId(e.target.value)}
-              style={estilos.input}
-            />
-          </label>
-        )}
+      {viagens.length === 0 ? (
+        <p className="aviso aviso--info">Nenhuma embarcação em trânsito disponível para embarque agora.</p>
+      ) : (
+        <div className="resumo-viagem">
+          {viagem ? (
+            <>
+              <strong>{nomeEmbarcacao(viagem)}</strong>
+              {formatarPercurso(viagem) && <span>{formatarPercurso(viagem)}</span>}
+              <span className="texto-suave">{descreverSinal(viagem)}</span>
+            </>
+          ) : (
+            <span>Escolha a viagem</span>
+          )}
+          {trocando || !viagem ? (
+            <div className="campo">
+              <label htmlFor="viagem-embarque">Viagem</label>
+              <select
+                id="viagem-embarque"
+                value={viagem?._id ?? ''}
+                onChange={(e) => {
+                  onTrocarViagem(e.target.value);
+                  setTrocando(false);
+                  setErro('');
+                }}
+              >
+                {!viagem && <option value="">Selecione…</option>}
+                {viagens.map((v) => (
+                  <option key={v._id} value={v._id}>
+                    {nomeEmbarcacao(v)}{formatarPercurso(v) ? ` · ${formatarPercurso(v)}` : ''}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ) : (
+            <button type="button" className="botao-link" onClick={() => setTrocando(true)}>
+              Trocar viagem
+            </button>
+          )}
+        </div>
+      )}
 
-        <label style={estilos.label}>
-          E-mail:
+      <form className="formulario" onSubmit={enviar} noValidate>
+        <div className="campo">
+          <label htmlFor="email-embarque">E-mail</label>
           <input
+            id="email-embarque"
             type="email"
-            placeholder="passageiro@navegario.br"
+            autoComplete="username"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
-            style={estilos.input}
+            disabled={enviando}
           />
-        </label>
-
-        <label style={estilos.label}>
-          Senha:
+        </div>
+        <div className="campo">
+          <label htmlFor="senha-embarque">Senha</label>
           <input
+            id="senha-embarque"
             type="password"
-            placeholder="Sua senha"
+            autoComplete="current-password"
             value={senha}
             onChange={(e) => setSenha(e.target.value)}
-            style={estilos.input}
+            disabled={enviando}
           />
-        </label>
+        </div>
 
-        {erro && <p style={estilos.erro}>{erro}</p>}
+        {erro && <p className="aviso aviso--erro" role="alert">{erro}</p>}
 
-        <button type="submit" disabled={carregando} style={estilos.botao}>
-          {carregando ? 'Embarcando...' : 'Embarcar e Receber Token'}
-        </button>
-        <button type="button" onClick={onVisitar} disabled={carregando} style={estilos.input}>
-          Ver mapa como visitante
-        </button>
+        <div className="acoes">
+          <button type="submit" className="botao botao--primario" disabled={enviando || viagens.length === 0}>
+            {enviando ? 'Embarcando…' : 'Confirmar embarque'}
+          </button>
+          <button type="button" className="botao botao--secundario" onClick={onVoltar} disabled={enviando}>
+            Cancelar
+          </button>
+        </div>
       </form>
-    </div>
+    </section>
   );
 }
-
-const estilos = {
-  container: { maxWidth: 440, margin: '60px auto', padding: 24, border: '1px solid #ccc', borderRadius: 8 },
-  form: { display: 'flex', flexDirection: 'column', gap: 14 },
-  label: { display: 'flex', flexDirection: 'column', gap: 6, fontWeight: 600, fontSize: 14 },
-  input: { padding: 8, fontSize: 14, borderRadius: 4, border: '1px solid #bbb' },
-  erro: { color: '#b91c1c', margin: 0, fontSize: 13 },
-  botao: { padding: '10px 16px', background: '#0f766e', color: '#fff', border: 'none', borderRadius: 6, cursor: 'pointer', fontWeight: 600 },
-};

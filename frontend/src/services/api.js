@@ -20,6 +20,19 @@ export function obterSessao() {
   }
 }
 
+/**
+ * Lê o perfil gravado no token de embarque, só para decidir quais ações mostrar.
+ * O token não é exibido; quem valida a assinatura e o perfil é a API.
+ */
+export function perfilDoToken(token) {
+  try {
+    const base64 = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+    return JSON.parse(atob(base64)).perfil ?? null;
+  } catch {
+    return null;
+  }
+}
+
 export function limparSessao() {
   localStorage.removeItem(CHAVE_TOKEN);
   localStorage.removeItem(CHAVE_SESSAO);
@@ -33,10 +46,17 @@ async function requisitar(caminho, opcoes = {}) {
     ...opcoes.headers,
   };
 
-  const resposta = await fetch(`${API_URL}${caminho}`, {
-    ...opcoes,
-    headers,
-  });
+  let resposta;
+  try {
+    resposta = await fetch(`${API_URL}${caminho}`, {
+      ...opcoes,
+      headers,
+    });
+  } catch {
+    const err = new Error('Não foi possível conectar ao servidor do NavegaRio.');
+    err.codigo = 'SEM_CONEXAO';
+    throw err;
+  }
 
   if (resposta.status === 204) return null;
 
