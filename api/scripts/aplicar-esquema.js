@@ -1,13 +1,13 @@
 // Aplica e confere coleções e índices (J2/J3) a partir da máquina host, sem mongosh.
-// Uso: MONGODB_URI="mongodb://mongo1:27017,mongo2:27018,mongo3:27019/navegario?replicaSet=rs0" npm run db:esquema
+// Uso (na pasta api/): npm run db:esquema   (conexão: MONGO_URI e DB_NAME do api/.env)
 
 import { MongoClient } from "mongodb";
+import { config } from "../src/config.js";
 import { aplicarEsquema, esquema, verificarEsquema } from "../src/banco/esquema.js";
 
-const uri = process.env.MONGODB_URI || "mongodb://mongo1:27017,mongo2:27018,mongo3:27019/?replicaSet=rs0";
-const client = await MongoClient.connect(uri);
+const client = await MongoClient.connect(config.mongoUri);
 try {
-  const db = client.db(process.env.MONGO_DB || esquema.banco);
+  const db = client.db(config.dbName);
   await aplicarEsquema(db);
   const problemas = await verificarEsquema(db);
   if (problemas.length) {

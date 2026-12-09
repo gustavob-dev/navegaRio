@@ -1,4 +1,5 @@
-import { Circle, MapContainer, Marker, Polyline, Popup, TileLayer, useMapEvents } from 'react-leaflet';
+import { useEffect, useRef } from 'react';
+import { Circle, MapContainer, Marker, Polyline, Popup, TileLayer, useMap, useMapEvents } from 'react-leaflet';
 import { CENTRO_PADRAO_MAPA, formatarHorarioISO, formatarTipoPerigo, paraCoordsLeaflet } from '../utils/navegacao';
 
 function CapturadorClique({ onSelecionarPonto }) {
@@ -7,6 +8,28 @@ function CapturadorClique({ onSelecionarPonto }) {
       onSelecionarPonto([e.latlng.lat, e.latlng.lng]);
     },
   });
+  return null;
+}
+
+// O MapContainer só usa "center" na primeira renderização, quando a viagem ainda não carregou.
+// Este componente centraliza no barco quando a posição chega e, depois, só volta a mover o
+// mapa se o barco sair da área visível (para não brigar com quem está navegando pelo mapa).
+function SeguirBarco({ posicao }) {
+  const mapa = useMap();
+  const jaCentralizou = useRef(false);
+  const lat = posicao?.[0];
+  const lng = posicao?.[1];
+
+  useEffect(() => {
+    if (lat === undefined || lng === undefined) return;
+    if (!jaCentralizou.current) {
+      mapa.setView([lat, lng], Math.max(mapa.getZoom(), 11));
+      jaCentralizou.current = true;
+    } else if (!mapa.getBounds().contains([lat, lng])) {
+      mapa.panTo([lat, lng]);
+    }
+  }, [mapa, lat, lng]);
+
   return null;
 }
 
@@ -36,6 +59,7 @@ export default function MapaNavegacao({
       />
 
       {onSelecionarPonto && <CapturadorClique onSelecionarPonto={onSelecionarPonto} />}
+      <SeguirBarco posicao={posBarco} />
 
       {outrasViagens.map((item) => {
         const ponto = paraCoordsLeaflet(item.ultimaPosicao);

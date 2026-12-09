@@ -7,7 +7,7 @@
 const fs = require("fs");
 const caminho = process.env.ESQUEMA_JSON || "/scripts/esquema.json";
 const esquema = JSON.parse(fs.readFileSync(caminho, "utf8"));
-const banco = db.getSiblingDB(process.env.MONGO_DB || esquema.banco);
+const banco = db.getSiblingDB(process.env.DB_NAME || esquema.banco);
 
 const existentes = new Set(banco.getCollectionNames());
 for (const c of esquema.colecoes) {

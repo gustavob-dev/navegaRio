@@ -1,5 +1,5 @@
 // A1 — Seed inicial para a demo (Doc. 4.3):
-//   - Usuários (administrador, passageiro, simulador) com senhaHash
+//   - Usuários (administrador, dois passageiros, simulador) com senhaHash
 //   - Embarcação N/M Rio Sereno (índice único: inscricao)
 //   - Viagem MAO-PIN (Manaus -> Parintins, em_transito)
 //   - Alerta inicial de banco de areia na rota (expiraEm +48 h)
@@ -7,7 +7,8 @@
 import { scryptSync, randomBytes } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { MongoClient, ObjectId } from "mongodb";
-import { aplicarEsquema, esquema } from "../src/banco/esquema.js";
+import { config } from "../src/config.js";
+import { aplicarEsquema } from "../src/banco/esquema.js";
 
 function gerarSenhaHash(senhaPlana) {
   const salt = randomBytes(16).toString("hex");
@@ -45,6 +46,16 @@ export async function executarSeed(db) {
       criadoEm: agora,
     },
     {
+      // Segundo passageiro: confirma o alerta do primeiro (Q4b não aceita autoconfirmação).
+      chave: "passageiro2",
+      nome: "Passageira Exemplo 2",
+      email: "passageiro2@navegario.com.br",
+      perfil: "passageiro",
+      senhaHash: gerarSenhaHash("Passageiro@123"),
+      viagemAtualId: null,
+      criadoEm: agora,
+    },
+    {
       nome: "Conta Técnica Simulador",
       email: "simulador@navegario.com.br",
       perfil: "simulador",
@@ -55,13 +66,13 @@ export async function executarSeed(db) {
   ];
 
   const usuariosIds = {};
-  for (const u of usuariosSeed) {
+  for (const { chave, ...u } of usuariosSeed) {
     const res = await db.collection("usuarios").findOneAndUpdate(
       { email: u.email },
       { $setOnInsert: { _id: new ObjectId(), ...u } },
       { upsert: true, returnDocument: "after", writeConcern: { w: "majority" } },
     );
-    usuariosIds[u.perfil] = res._id;
+    usuariosIds[chave ?? u.perfil] = res._id;
   }
 
   const embarcacaoDoc = await db.collection("embarcacoes").findOneAndUpdate(
@@ -117,7 +128,7 @@ export async function executarSeed(db) {
   );
 
   await db.collection("usuarios").updateMany(
-    { _id: { $in: [usuariosIds.passageiro, usuariosIds.simulador] } },
+    { _id: { $in: [usuariosIds.passageiro, usuariosIds.passageiro2, usuariosIds.simulador] } },
     { $set: { viagemAtualId: viagemDoc._id } },
     { writeConcern: { w: "majority" } },
   );
@@ -167,12 +178,10 @@ export async function executarSeed(db) {
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  const uri =
-    process.env.MONGODB_URI ||
-    "mongodb://localhost:27017,localhost:27018,localhost:27019/navegario?replicaSet=rs0";
-  const client = await MongoClient.connect(uri);
+  // Mesma conexão da API: MONGO_URI e DB_NAME do api/.env (npm run db:seed).
+  const client = await MongoClient.connect(config.mongoUri);
   try {
-    const db = client.db(process.env.MONGO_DB || esquema.banco);
+    const db = client.db(config.dbName);
     const resumo = await executarSeed(db);
     console.log("Seed concluído com sucesso!", resumo);
   } finally {

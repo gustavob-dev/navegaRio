@@ -6,9 +6,8 @@ e devem ser commitados para a demo.
 Pré-requisitos: ambiente no ar (`docker compose up -d`) e a máquina host resolvendo
 `mongo1`, `mongo2` e `mongo3` (ver [julio-nucleo-de-dados.md](../julio-nucleo-de-dados.md#acesso-pela-máquina-host)).
 
-```powershell
-$env:MONGODB_URI="mongodb://mongo1:27017,mongo2:27018,mongo3:27019/navegario?replicaSet=rs0"
-```
+A conexão vem do `api/.env` (`MONGO_URI` e `DB_NAME`, os mesmos da API); sem `.env`, os
+scripts usam o replica set do docker-compose.
 
 ## 1. Ambiente (J1–J3)
 
@@ -23,7 +22,7 @@ Critério: termina com `AMBIENTE OK` (3 nós saudáveis, `posicoes` time-series,
 Na pasta `api/`:
 
 ```powershell
-node scripts/verificar-rnf.js --dispositivos=1000 --duracao=60 --concorrencia=64
+npm run verificar:rnf -- --dispositivos=1000 --duracao=60 --concorrencia=64
 ```
 
 O script cria viagens `CARGA-RNF-*` e alertas marcados com `cargaRnf: true`, envia pontos pela
@@ -52,7 +51,7 @@ Critérios: Q3 com `GEO_NEAR_2DSPHERE` no índice I4; Q5 com `IXSCAN` (índice I
 
 ## 4. RNF03 — failover durante a carga
 
-Terminal 1 (pasta `api/`): `node scripts/verificar-rnf.js --duracao=120`
+Terminal 1 (pasta `api/`): `npm run verificar:rnf -- --duracao=120`
 
 Terminal 2, depois de uns 20 s:
 
@@ -67,7 +66,7 @@ respondendo. No relatório da carga, erros durante a eleição devem ser poucos 
 ## 5. Limpeza
 
 ```powershell
-node scripts/verificar-rnf.js --limpar
+npm run verificar:rnf -- --limpar
 ```
 
 ## Resultados medidos
