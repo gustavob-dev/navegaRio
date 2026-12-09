@@ -16,7 +16,15 @@ A API do NavegaRio roda localmente em `http://localhost:3000`. Os endpoints usam
 | `POST /api/alertas/:id/confirmacoes` | Q4b · Confirmar o alerta de outro usuário | Passageiro | Julio | Disponível · exige token |
 | `DELETE /api/alertas/:id` | Q4c · Remover um alerta indevido | Administrador | Julio | Disponível · exige token |
 | `GET /api/viagens/:id/trajeto` | Q5 · Pontos das últimas 6 horas, do mais antigo ao mais recente | Consulta pública do mapa | Gustavo | Disponível |
-| `/api/admin/embarcacoes` e `/api/admin/viagens` | CRUD de embarcações e viagens | Administrador | Adriano | Proteção registrada · CRUD planejado |
+| `/api/admin/embarcacoes` e `/api/admin/viagens` | CRUD de embarcações e viagens | Administrador | Adriano | Disponível · exige token |
+
+### Entregas de cadastro, seed, simulador e testes (A1–A5)
+
+- **A1 — Seed inicial:** `api/scripts/seed.js` (`npm run db:seed`), populando usuários, embarcação, viagem e alerta inicial de forma idempotente.
+- **A2 — CRUD administrativo:** `api/src/modulos/cadastro/cadastro.rotas.js`, com criação, listagem, consulta, atualização e remoção de embarcações e viagens, coberto por `api/test/cadastro.test.js`.
+- **A3 — Simulador de GPS:** `api/scripts/simulador.js`, enviando coordenadas em sequência via `POST /api/posicoes` com token de embarque.
+- **A4 — Coleção de requisições:** `docs/requisicoes-teste.http`, com exemplos prontos para testar os endpoints da API.
+- **A5 — Documentação:** contrato e entregas atualizados neste `README.md`.
 
 ### Convenções para o frontend e o simulador
 
@@ -30,6 +38,4 @@ A API do NavegaRio roda localmente em `http://localhost:3000`. Os endpoints usam
 
 1. Cada integrante desenvolve em uma branch própria e abre um Pull Request para `main`.
 2. Na descrição do PR, informe a tarefa, os endpoints afetados e como testar. Para uma nova rota, inclua um exemplo de requisição e o resultado esperado.
-3. Para mudanças na API, execute `npm test` dentro de `api/` e registre o resultado no PR.
-4. Outro integrante revisa o PR antes do merge. Gustavo acompanha a integração e revisa as entregas de frontend e cadastro com Eduardo e Adriano.
-5. Quando mudar um caminho, campo ou regra de acesso, atualize este contrato no mesmo PR.
+3. Para mudanças na API, execute `npm test

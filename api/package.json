@@ -10,8 +10,8 @@
   "scripts": {
     "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
     "db:esquema": "node scripts/aplicar-esquema.js",
-    "verificar:rnf": "node scripts/verificar-rnf.js",
-    "dev": "node --watch --env-file=.env src/server.js"
+    "db:seed": "node scripts/seed.js",
+    "verificar:rnf": "node scripts/verificar-rnf.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",
