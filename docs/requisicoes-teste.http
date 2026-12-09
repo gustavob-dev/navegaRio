@@ -1,6 +1,18 @@
+# Coleção de requisições (extensão REST Client do VS Code ou similar).
+# Antes: Docker com o replica set, npm run db:seed e npm run dev (veja o README).
+#
+# Para preencher os tokens, rode na pasta api/:
+#   npm run token                          -> @tokenPassageiro
+#   npm run token -- --perfil=passageiro2  -> @tokenPassageiro2 (confirma alerta de outro passageiro)
+#   npm run token -- --perfil=simulador    -> @tokenSimulador
+#   npm run token -- --perfil=admin        -> @tokenAdmin
+# Ou use a requisição "G3 — Embarque" abaixo e copie o campo "token" da resposta.
+# O @viagemId sai de GET /api/viagens?status=em_transito (campo _id da viagem MAO-PIN).
+
 @baseUrl = http://localhost:3000
 @tokenAdmin = COLOQUE_AQUI_O_TOKEN_ADMIN
 @tokenPassageiro = COLOQUE_AQUI_O_TOKEN_PASSAGEIRO
+@tokenPassageiro2 = COLOQUE_AQUI_O_TOKEN_PASSAGEIRO2
 @tokenSimulador = COLOQUE_AQUI_O_TOKEN_SIMULADOR
 @viagemId = COLOQUE_AQUI_O_ID_DA_VIAGEM
 @embarcacaoId = COLOQUE_AQUI_O_ID_DA_EMBARCACAO
@@ -41,24 +53,27 @@ Content-Type: application/json
   "status": "em_transito"
 }
 
-### G3 — Embarque de passageiro / simulador (gera token vinculado à viagem)
+### G3 — Embarque do passageiro do seed (gera token vinculado à viagem)
+# Outras contas do seed: passageiro2@navegario.com.br / Passageiro@123
+#                        simulador@navegario.com.br / Simulador@123
+# O administrador não embarca (403); o token dele vem de: npm run token -- --perfil=admin
 POST {{baseUrl}}/api/embarque
 Content-Type: application/json
 
 {
-  "email": "passageiro@navegario.local",
-  "senha": "senha-de-teste",
+  "email": "passageiro@navegario.com.br",
+  "senha": "Passageiro@123",
   "viagemId": "{{viagemId}}"
 }
 
-### A3 / Q1 — Ingestão de posição GPS (coords: [lon, lat], ts)
+### A3 / Q1 — Ingestão de posição GPS (coords: [lon, lat]; sem "ts", a API usa a hora atual)
+# Um ponto longe demais da última posição é recusado pela RN02 (422, acima de 80 km/h).
 POST {{baseUrl}}/api/posicoes
 Authorization: Bearer {{tokenSimulador}}
 Content-Type: application/json
 
 {
-  "coords": [-60.0217, -3.119],
-  "ts": "2026-12-08T15:00:00.000Z"
+  "coords": [-58.4442, -3.1431]
 }
 
 ### G4 / Q2 — Viagens em trânsito (mapa) e detalhe + previsão (ETA)
@@ -70,8 +85,8 @@ GET {{baseUrl}}/api/viagens/{{viagemId}}
 ### G5 / Q5 — Trajeto recente da viagem
 GET {{baseUrl}}/api/viagens/{{viagemId}}/trajeto
 
-### Q3 — Alertas próximos no raio
-GET {{baseUrl}}/api/viagens/{{viagemId}}/alertas?raio=5
+### Q3 — Alertas próximos no raio (em metros; padrão 5000, máximo 10000)
+GET {{baseUrl}}/api/viagens/{{viagemId}}/alertas?raio=5000
 
 ### Q4a — Reportar alerta de perigo
 POST {{baseUrl}}/api/alertas
@@ -79,15 +94,15 @@ Authorization: Bearer {{tokenPassageiro}}
 Content-Type: application/json
 
 {
-  "viagemId": "{{viagemId}}",
   "tipo": "banco_de_areia",
   "descricao": "Banco de areia próximo à margem",
-  "coords": [-59.5, -2.9]
+  "coords": [-58.43, -3.15]
 }
 
-### Q4b — Confirmar alerta existente
+### Q4b — Confirmar alerta existente (por outro passageiro: quem reportou não confirma o próprio)
+# O alerta do seed foi reportado por passageiro@...; confirme com o passageiro2.
 POST {{baseUrl}}/api/alertas/{{alertaId}}/confirmacoes
-Authorization: Bearer {{tokenPassageiro}}
+Authorization: Bearer {{tokenPassageiro2}}
 
 ### Q4c — Remover alerta (administrador)
 DELETE {{baseUrl}}/api/alertas/{{alertaId}}

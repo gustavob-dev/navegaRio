@@ -62,6 +62,7 @@ export default function App() {
     setTrajeto([]);
     setAlertas([]);
     setPontoSelecionado(null);
+    setAviso('');
   }
 
   if (!sessao) {

@@ -5,13 +5,17 @@
   "description": "API do NavegaRio (Node.js + Express, monólito modular)",
   "type": "module",
   "engines": {
-    "node": ">=20"
+    "node": ">=22.9"
   },
   "scripts": {
+    "dev": "node --watch --env-file-if-exists=.env src/server.js",
+    "start": "node --env-file-if-exists=.env src/server.js",
     "test": "node --test --test-concurrency=1 \"test/**/*.test.js\"",
-    "db:esquema": "node scripts/aplicar-esquema.js",
-    "db:seed": "node scripts/seed.js",
-    "verificar:rnf": "node scripts/verificar-rnf.js"
+    "db:esquema": "node --env-file-if-exists=.env scripts/aplicar-esquema.js",
+    "db:seed": "node --env-file-if-exists=.env scripts/seed.js",
+    "token": "node --env-file-if-exists=.env scripts/gerar-token.js",
+    "simulador": "node --env-file-if-exists=.env scripts/simulador.js",
+    "verificar:rnf": "node --env-file-if-exists=.env scripts/verificar-rnf.js"
   },
   "dependencies": {
     "bcryptjs": "^3.0.3",

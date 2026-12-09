@@ -7,7 +7,7 @@
 
 const fs = require("fs");
 const esquema = JSON.parse(fs.readFileSync(process.env.ESQUEMA_JSON || "/scripts/esquema.json", "utf8"));
-const banco = db.getSiblingDB(process.env.MONGO_DB || esquema.banco);
+const banco = db.getSiblingDB(process.env.DB_NAME || esquema.banco);
 let falhas = 0;
 const ok = (cond, msg) => {
   print(`${cond ? "[OK]   " : "[FALHA]"} ${msg}`);

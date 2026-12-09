@@ -9,9 +9,9 @@
 // Durante a carga dá para rodar o failover (RNF03) em outro terminal: db/mongo/verificacao/failover.js
 //
 // Uso (na pasta api/):
-//   $env:MONGODB_URI="mongodb://mongo1:27017,mongo2:27018,mongo3:27019/navegario?replicaSet=rs0"
-//   node scripts/verificar-rnf.js --dispositivos=1000 --duracao=60 --concorrencia=50
-//   node scripts/verificar-rnf.js --limpar        # remove só os dados criados por este script
+//   npm run verificar:rnf -- --dispositivos=1000 --duracao=60 --concorrencia=50
+//   npm run verificar:rnf -- --limpar        # remove só os dados criados por este script
+// Conexão: MONGO_URI e DB_NAME do api/.env (padrão: replica set do docker-compose).
 //
 // Opções: --dispositivos (500)  --duracao em s (60)  --concorrencia (32)  --taxa alvo em pontos/s (0 = máximo)
 //         --alertas (300)  --consultas da Q3 (2000)  --limpar
@@ -19,6 +19,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { MongoClient, ObjectId } from "mongodb";
+import { config } from "../src/config.js";
 import { registrarPosicao } from "../src/modulos/ingestao/index.js";
 import { buscarAlertasNoRaio, reportarAlerta } from "../src/modulos/alertas/index.js";
 
@@ -41,10 +42,8 @@ const cfg = {
 const PREFIXO = "CARGA-RNF-";
 const MANAUS = [-60.0253, -3.1385];
 const PARINTINS = [-56.736, -2.6283];
-const uri = process.env.MONGODB_URI || "mongodb://mongo1:27017,mongo2:27018,mongo3:27019/navegario?replicaSet=rs0";
-
-const client = await MongoClient.connect(uri, { retryWrites: true, maxPoolSize: Math.max(100, cfg.concorrencia * 2) });
-const db = client.db(process.env.MONGO_DB || "navegario");
+const client = await MongoClient.connect(config.mongoUri, { retryWrites: true, maxPoolSize: Math.max(100, cfg.concorrencia * 2) });
+const db = client.db(config.dbName);
 const dormir = (ms) => new Promise((r) => setTimeout(r, ms));
 const percentil = (ord, p) => (ord.length ? ord[Math.min(ord.length - 1, Math.ceil((p / 100) * ord.length) - 1)] : null);
 const interpolar = (f) => [MANAUS[0] + (PARINTINS[0] - MANAUS[0]) * f, MANAUS[1] + (PARINTINS[1] - MANAUS[1]) * f];
