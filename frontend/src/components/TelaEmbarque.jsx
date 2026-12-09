@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { api, salvarSessao } from '../services/api';
 
-export default function TelaEmbarque({ onEmbarcado }) {
+export default function TelaEmbarque({ onEmbarcado, onVisitar }) {
   const [viagens, setViagens] = useState([]);
   const [viagemId, setViagemId] = useState('');
   const [email, setEmail] = useState('');
@@ -113,6 +113,9 @@ export default function TelaEmbarque({ onEmbarcado }) {
 
         <button type="submit" disabled={carregando} style={estilos.botao}>
           {carregando ? 'Embarcando...' : 'Embarcar e Receber Token'}
+        </button>
+        <button type="button" onClick={onVisitar} disabled={carregando} style={estilos.input}>
+          Ver mapa como visitante
         </button>
       </form>
     </div>

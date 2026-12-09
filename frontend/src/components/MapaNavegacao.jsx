@@ -12,6 +12,8 @@ function CapturadorClique({ onSelecionarPonto }) {
 
 export default function MapaNavegacao({
   viagem,
+  outrasViagens = [],
+  onAbrirViagem,
   trajeto = [],
   alertas = [],
   raioAplicadoM = 5000,
@@ -27,13 +29,29 @@ export default function MapaNavegacao({
     .filter(Boolean);
 
   return (
-    <MapContainer center={centro} zoom={11} style={{ height: '100%', width: '100%' }}>
+    <MapContainer center={centro} zoom={onAbrirViagem && !posBarco ? 7 : 11} style={{ height: '100%', width: '100%' }}>
       <TileLayer
         attribution='&copy; OpenStreetMap contributors'
         url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
       />
 
-      <CapturadorClique onSelecionarPonto={onSelecionarPonto} />
+      {onSelecionarPonto && <CapturadorClique onSelecionarPonto={onSelecionarPonto} />}
+
+      {outrasViagens.map((item) => {
+        const ponto = paraCoordsLeaflet(item.ultimaPosicao);
+        if (!ponto) return null;
+        return (
+          <Marker key={item._id} position={ponto}>
+            <Popup>
+              <strong>{item.embarcacao?.nome || item.codigo}</strong>
+              <br />
+              <button type="button" onClick={() => onAbrirViagem(item._id)}>
+                Acompanhar viagem
+              </button>
+            </Popup>
+          </Marker>
+        );
+      })}
 
       {pontosTrajeto.length > 1 && (
         <Polyline positions={pontosTrajeto} pathOptions={{ color: '#0284c7', weight: 4 }} />
@@ -76,12 +94,14 @@ export default function MapaNavegacao({
               <div>Distância: {alerta.distanciaM} m</div>
               <div>Confirmações: {alerta.totalConfirmacoes ?? 0}</div>
               <div>Válido até: {formatarHorarioISO(alerta.expiraEm)}</div>
-              <button
-                onClick={() => onConfirmarAlerta(alerta._id)}
-                style={{ marginTop: 6, padding: '4px 8px', cursor: 'pointer' }}
-              >
-                Confirmar alerta
-              </button>
+              {onConfirmarAlerta && (
+                <button
+                  onClick={() => onConfirmarAlerta(alerta._id)}
+                  style={{ marginTop: 6, padding: '4px 8px', cursor: 'pointer' }}
+                >
+                  Confirmar alerta
+                </button>
+              )}
             </Popup>
           </Marker>
         );

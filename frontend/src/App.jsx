@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api, limparSessao, obterSessao } from './services/api';
 import TelaEmbarque from './components/TelaEmbarque';
+import MapaVisitante from './components/MapaVisitante';
 import PainelViagem from './components/PainelViagem';
 import FormularioAlerta from './components/FormularioAlerta';
 import MapaNavegacao from './components/MapaNavegacao';
 import { formatarTipoPerigo } from './utils/navegacao';
 
 export default function App() {
+  const [visitante, setVisitante] = useState(false);
   const [sessao, setSessao] = useState(() => obterSessao());
   const [viagem, setViagem] = useState(null);
   const [trajeto, setTrajeto] = useState([]);
@@ -63,7 +65,11 @@ export default function App() {
   }
 
   if (!sessao) {
-    return <TelaEmbarque onEmbarcado={setSessao} />;
+    if (visitante) {
+      return <MapaVisitante onEmbarcar={() => setVisitante(false)} />;
+    }
+
+    return <TelaEmbarque onEmbarcado={setSessao} onVisitar={() => setVisitante(true)} />;
   }
 
   return (
